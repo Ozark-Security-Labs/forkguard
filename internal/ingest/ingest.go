@@ -47,15 +47,23 @@ func RunOSV(ctx context.Context, db *sql.DB, client OSVClient, upstreamName stri
 		return Summary{}, errors.New("upstream is required")
 	}
 
-	queries := gen.New(db)
+	queryURL := CloneURLForUpstream(upstreamName)
+	vulns, err := client.QueryByRepo(ctx, queryURL)
+	if err != nil {
+		return Summary{}, fmt.Errorf("query OSV for %s: %w", queryURL, err)
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return Summary{}, fmt.Errorf("begin ingest transaction: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback()
+	}()
+	queries := gen.New(db).WithTx(tx)
 	upstream, err := getOrCreateUpstream(ctx, queries, upstreamName)
 	if err != nil {
 		return Summary{}, err
-	}
-
-	vulns, err := client.QueryByRepo(ctx, upstream.CloneUrl)
-	if err != nil {
-		return Summary{}, fmt.Errorf("query OSV for %s: %w", upstream.CloneUrl, err)
 	}
 
 	summary := Summary{AdvisoriesProcessed: len(vulns)}
@@ -113,6 +121,9 @@ func RunOSV(ctx context.Context, db *sql.DB, client OSVClient, upstreamName stri
 		LastIngestedAt: sql.NullTime{Time: time.Now().UTC(), Valid: true},
 	}); err != nil {
 		return Summary{}, fmt.Errorf("update upstream last_ingested_at: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Summary{}, fmt.Errorf("commit ingest transaction: %w", err)
 	}
 
 	return summary, nil
