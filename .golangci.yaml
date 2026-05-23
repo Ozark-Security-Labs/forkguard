@@ -1,0 +1,29 @@
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - errcheck
+    - gosimple
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - gocritic
+    - gosec
+    - revive
+    - gofmt
+    - goimports
+    - misspell
+    - unconvert
+    - unparam
+  disable:
+    - varnamelen
+    - wsl
+    - lll
+
+issues:
+  exclude-rules:
+    - path: internal/store/gen/.*\.go
+      linters:
+        - gosec

@@ -1,0 +1,7 @@
+DROP TABLE IF EXISTS findings;
+DROP TABLE IF EXISTS scans;
+DROP TABLE IF EXISTS fix_commits;
+DROP TABLE IF EXISTS advisory_upstreams;
+DROP TABLE IF EXISTS advisories;
+DROP TABLE IF EXISTS forks;
+DROP TABLE IF EXISTS upstreams;

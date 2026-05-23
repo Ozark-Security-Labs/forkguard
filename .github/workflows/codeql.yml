@@ -12,11 +12,15 @@ permissions:
   security-events: write
 
 jobs:
-  codeql-ready:
+  analyze:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-      - name: CodeQL bootstrap placeholder
-        run: |
-          echo "CodeQL analysis will be enabled when implementation source lands."
-          test -f README.md
+      - uses: github/codeql-action/init@fee9466b8957867761f2d78f922ab084e3e2dd17
+        with:
+          languages: go
+      - name: Build
+        run: go build ./...
+      - uses: github/codeql-action/analyze@fee9466b8957867761f2d78f922ab084e3e2dd17
+        with:
+          category: "/language:go"

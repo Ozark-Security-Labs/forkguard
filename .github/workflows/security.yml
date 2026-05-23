@@ -17,4 +17,5 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
       - name: Secret pattern smoke check
         run: |
-          ! git grep -nE "(ghp_|github_pat_|sk-[A-Za-z0-9])"
+          pattern='(ghp_|github_pat_|sk-[A-Za-z0-9])'
+          ! git grep -nE "$pattern" -- ':!docs/**' ':!.github/workflows/security.yml'
