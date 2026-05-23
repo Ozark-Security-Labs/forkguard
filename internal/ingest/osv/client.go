@@ -35,6 +35,10 @@ const (
 	defaultAPIBaseURL     = "https://api.osv.dev"
 	defaultStorageBaseURL = "https://osv-vulnerabilities.storage.googleapis.com"
 	maxAttempts           = 3
+	maxHTTPBodyBytes      = 256 << 20
+	maxHTTPErrorBytes     = 4 << 10
+	maxZipFiles           = 100000
+	maxZipJSONBytes       = 10 << 20
 )
 
 // Option configures an OSV client.
@@ -145,6 +149,9 @@ func (c *Client) DownloadEcosystem(ctx context.Context, ecosystem string) ([]Vul
 	if err != nil {
 		return nil, fmt.Errorf("open OSV ecosystem zip: %w", err)
 	}
+	if len(reader.File) > maxZipFiles {
+		return nil, fmt.Errorf("OSV ecosystem zip contains %d files, limit is %d", len(reader.File), maxZipFiles)
+	}
 
 	vulns := make([]Vulnerability, 0, len(reader.File))
 	for _, file := range reader.File {
@@ -228,31 +235,56 @@ func (c *Client) do(req *http.Request) ([]byte, bool, error) {
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, false, fmt.Errorf("read OSV response: %w", err)
-	}
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		return body, false, nil
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		body, readErr := readLimited(resp.Body, maxHTTPErrorBytes)
+		if readErr != nil {
+			return nil, false, readErr
+		}
+		retry := resp.StatusCode >= 500
+		return nil, retry, httpError{StatusCode: resp.StatusCode, Body: sanitizeRemoteBody(string(body))}
 	}
 
-	retry := resp.StatusCode >= 500
-	return nil, retry, httpError{StatusCode: resp.StatusCode, Body: string(body)}
+	body, err := readLimited(resp.Body, maxHTTPBodyBytes)
+	if err != nil {
+		return nil, false, err
+	}
+	return body, false, nil
 }
 
 func readZipVulnerability(file *zip.File) (Vulnerability, error) {
+	if file.UncompressedSize64 > maxZipJSONBytes {
+		return Vulnerability{}, fmt.Errorf("OSV zip entry %s is too large", file.Name)
+	}
 	r, err := file.Open()
 	if err != nil {
 		return Vulnerability{}, fmt.Errorf("open %s from OSV zip: %w", file.Name, err)
 	}
 	defer r.Close()
 
+	limited := io.LimitReader(r, maxZipJSONBytes+1)
 	var vuln Vulnerability
-	if err := json.NewDecoder(r).Decode(&vuln); err != nil {
+	if err := json.NewDecoder(limited).Decode(&vuln); err != nil {
 		return Vulnerability{}, fmt.Errorf("decode %s from OSV zip: %w", file.Name, err)
 	}
 
 	return vuln, nil
+}
+
+func readLimited(r io.Reader, limit int64) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("read OSV response: %w", err)
+	}
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("OSV response exceeds %d byte limit", limit)
+	}
+	return body, nil
+}
+
+func sanitizeRemoteBody(body string) string {
+	body = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ").Replace(body)
+	body = strings.Join(strings.Fields(body), " ")
+	return body
 }
 
 func sleep(ctx context.Context, duration time.Duration) error {

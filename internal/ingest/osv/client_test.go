@@ -155,6 +155,26 @@ func TestDownloadEcosystem(t *testing.T) {
 	}
 }
 
+func TestDownloadEcosystemRejectsOversizedJSONEntry(t *testing.T) {
+	archive := makeZip(t, "huge.json", bytes.Repeat([]byte(" "), maxZipJSONBytes+1))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(archive)
+	}))
+	defer server.Close()
+
+	client := New(WithStorageBaseURL(server.URL), WithBackoff(noBackoff))
+	if _, err := client.DownloadEcosystem(context.Background(), "Go"); err == nil {
+		t.Fatal("DownloadEcosystem() error = nil, want oversized entry error")
+	}
+}
+
+func TestSanitizeRemoteBody(t *testing.T) {
+	got := sanitizeRemoteBody("bad\nbody\twith   spaces")
+	if got != "bad body with spaces" {
+		t.Fatalf("sanitizeRemoteBody() = %q", got)
+	}
+}
+
 func loadFixture(t *testing.T) []byte {
 	t.Helper()
 	path := filepath.Join("..", "..", "..", "tests", "fixtures", "advisories", "sample-cve-osv.json")
