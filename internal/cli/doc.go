@@ -14,8 +14,3 @@
 
 // Package cli contains the ForkGuard command-line interface.
 package cli
-
-// Execute runs the ForkGuard CLI.
-func Execute() error {
-	return nil
-}
