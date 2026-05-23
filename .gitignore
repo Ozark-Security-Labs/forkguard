@@ -12,7 +12,9 @@
 bin/
 dist/
 build/
+/forkguard
 coverage.out
+*.coverprofile
 coverage/
 reports/
 deterministic-deps-report/
@@ -20,3 +22,5 @@ deterministic-deps-report/
 # ForkGuard local state
 .forkguard/
 .forkguard-rulegen/
+~/.forkguard/
+~/.forkguard-rulegen/
