@@ -1,7 +1,12 @@
-.PHONY: build lint vet test clean
+.PHONY: build generate lint vet test clean
 
 build:
 	go build ./cmd/forkguard
+
+generate:
+	sqlc generate
+	./scripts/add-go-license-headers.sh internal/store/gen/*.go
+	gofmt -w internal/store/gen/*.go
 
 lint:
 	golangci-lint run ./...

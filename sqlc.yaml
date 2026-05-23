@@ -1,0 +1,10 @@
+version: "2"
+sql:
+  - engine: sqlite
+    queries: internal/store/queries
+    schema: internal/store/migrations/0001_initial.up.sql
+    gen:
+      go:
+        package: gen
+        out: internal/store/gen
+        sql_package: database/sql
