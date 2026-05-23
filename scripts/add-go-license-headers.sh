@@ -17,12 +17,12 @@ header='// Copyright 2026 Ozark Security Labs
 '
 
 for file in "$@"; do
-  if [[ -f "$file" ]] && ! grep -q "Apache License" "$file"; then
-    tmp=$(mktemp)
-    {
-      printf '%s\n' "$header"
-      cat "$file"
-    } > "$tmp"
-    mv "$tmp" "$file"
-  fi
+	if [[ -f "$file" ]] && ! grep -q "Apache License" "$file"; then
+		tmp=$(mktemp)
+		{
+			printf '%s\n' "$header"
+			cat "$file"
+		} >"$tmp"
+		mv "$tmp" "$file"
+	fi
 done
