@@ -20,6 +20,7 @@ import (
 	"io"
 
 	"github.com/Ozark-Security-Labs/forkguard/internal/config"
+	"github.com/Ozark-Security-Labs/forkguard/internal/logging"
 	"github.com/spf13/cobra"
 )
 
@@ -49,6 +50,7 @@ func NewRootCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			logging.Setup(cfg.LogFormat, cfg.LogLevel)
 			cmd.SetContext(context.WithValue(cmd.Context(), configContextKey{}, cfg))
 			return nil
 		},

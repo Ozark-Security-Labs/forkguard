@@ -16,6 +16,7 @@ package cli
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 )
@@ -25,6 +26,7 @@ func newIngestCommand() *cobra.Command {
 		Use:   "ingest",
 		Short: "Fetch advisories from OSV/GHSA for an upstream",
 		RunE: func(*cobra.Command, []string) error {
+			slog.Info("command not implemented", "command", "ingest")
 			return errors.New("not implemented")
 		},
 	}

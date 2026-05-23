@@ -16,6 +16,7 @@ package cli
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 )
@@ -25,6 +26,7 @@ func newInitCommand() *cobra.Command {
 		Use:   "init",
 		Short: "Initialize ForkGuard state and load forks.yaml",
 		RunE: func(*cobra.Command, []string) error {
+			slog.Info("command not implemented", "command", "init")
 			return errors.New("not implemented")
 		},
 	}

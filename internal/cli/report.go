@@ -16,6 +16,7 @@ package cli
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 )
@@ -25,6 +26,7 @@ func newReportCommand() *cobra.Command {
 		Use:   "report",
 		Short: "Render scan results in JSON, SARIF, or table format",
 		RunE: func(*cobra.Command, []string) error {
+			slog.Info("command not implemented", "command", "report")
 			return errors.New("not implemented")
 		},
 	}

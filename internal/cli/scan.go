@@ -16,6 +16,7 @@ package cli
 
 import (
 	"errors"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 )
@@ -25,6 +26,7 @@ func newScanCommand() *cobra.Command {
 		Use:   "scan",
 		Short: "Run vulnerability scan against configured forks",
 		RunE: func(*cobra.Command, []string) error {
+			slog.Info("command not implemented", "command", "scan")
 			return errors.New("not implemented")
 		},
 	}
