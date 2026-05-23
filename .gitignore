@@ -1,0 +1,22 @@
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Editors
+.DS_Store
+.idea/
+.vscode/
+
+# Build and reports
+bin/
+dist/
+build/
+coverage.out
+coverage/
+reports/
+deterministic-deps-report/
+
+# ForkGuard local state
+.forkguard/
+.forkguard-rulegen/

@@ -1,0 +1,8 @@
+mode: enforce
+severity-threshold: low
+
+exclude:
+  - deterministic-deps-report/**
+  - reports/**
+
+allowlist: []
