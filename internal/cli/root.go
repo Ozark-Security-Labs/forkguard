@@ -15,15 +15,12 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 
+	"github.com/Ozark-Security-Labs/forkguard/internal/config"
 	"github.com/spf13/cobra"
-)
-
-const (
-	defaultLogFormat = "json"
-	defaultLogLevel  = "info"
 )
 
 type rootOptions struct {
@@ -31,6 +28,8 @@ type rootOptions struct {
 	logFormat  string
 	logLevel   string
 }
+
+type configContextKey struct{}
 
 // Execute runs the ForkGuard CLI.
 func Execute() error {
@@ -45,11 +44,19 @@ func NewRootCommand() *cobra.Command {
 		Short:         "Commit-aware SCA for forked dependencies",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := config.Load(cmd)
+			if err != nil {
+				return err
+			}
+			cmd.SetContext(context.WithValue(cmd.Context(), configContextKey{}, cfg))
+			return nil
+		},
 	}
 
 	cmd.PersistentFlags().StringVar(&opts.configPath, "config", "", "path to a ForkGuard config file")
-	cmd.PersistentFlags().StringVar(&opts.logFormat, "log-format", defaultLogFormat, "log output format (json or text)")
-	cmd.PersistentFlags().StringVar(&opts.logLevel, "log-level", defaultLogLevel, "log level (debug, info, warn, or error)")
+	cmd.PersistentFlags().StringVar(&opts.logFormat, "log-format", config.DefaultLogFormat, "log output format (json or text)")
+	cmd.PersistentFlags().StringVar(&opts.logLevel, "log-level", config.DefaultLogLevel, "log level (debug, info, warn, or error)")
 
 	_ = cmd.RegisterFlagCompletionFunc("log-format", completionFor("json", "text"))
 	_ = cmd.RegisterFlagCompletionFunc("log-level", completionFor("debug", "info", "warn", "error"))
@@ -63,6 +70,12 @@ func NewRootCommand() *cobra.Command {
 	)
 
 	return cmd
+}
+
+// ConfigFromCommand returns the loaded ForkGuard configuration for a command.
+func ConfigFromCommand(cmd *cobra.Command) (*config.Config, bool) {
+	cfg, ok := cmd.Context().Value(configContextKey{}).(*config.Config)
+	return cfg, ok
 }
 
 func completionFor(values ...string) func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
