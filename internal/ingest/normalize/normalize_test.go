@@ -65,6 +65,19 @@ func TestNormalizeOSVSingleGitRange(t *testing.T) {
 	}
 }
 
+func TestNormalizeOSVSeverityFallsBackToCVSSVector(t *testing.T) {
+	raw := sampleVulnerability()
+	raw.DatabaseSpecific = nil
+
+	advisory, _, err := NormalizeOSV(raw, sampleUpstream())
+	if err != nil {
+		t.Fatalf("NormalizeOSV() error = %v", err)
+	}
+	if advisory.Severity != "CRITICAL" {
+		t.Fatalf("Severity = %q, want CRITICAL", advisory.Severity)
+	}
+}
+
 func TestNormalizeOSVMultipleGitRanges(t *testing.T) {
 	raw := sampleVulnerability()
 	raw.Affected[0].Ranges = append(raw.Affected[0].Ranges, osv.Range{

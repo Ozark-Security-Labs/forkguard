@@ -17,7 +17,9 @@ package normalize
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -108,6 +110,9 @@ func extractSeverity(raw osv.Vulnerability) string {
 	if value, ok := raw.DatabaseSpecific["Severity"].(string); ok {
 		return value
 	}
+	if rating := cvssSeverity(extractCVSSVector(raw)); rating != "" {
+		return rating
+	}
 	return ""
 }
 
@@ -118,6 +123,118 @@ func extractCVSSVector(raw osv.Vulnerability) string {
 		}
 	}
 	return ""
+}
+
+func cvssSeverity(vector string) string {
+	score, ok := cvssV3BaseScore(vector)
+	if !ok {
+		return ""
+	}
+	switch {
+	case score == 0:
+		return "NONE"
+	case score < 4:
+		return "LOW"
+	case score < 7:
+		return "MEDIUM"
+	case score < 9:
+		return "HIGH"
+	default:
+		return "CRITICAL"
+	}
+}
+
+func cvssV3BaseScore(vector string) (float64, bool) {
+	if !strings.HasPrefix(vector, "CVSS:3.") {
+		return 0, false
+	}
+	metrics := map[string]string{}
+	for _, part := range strings.Split(vector, "/") {
+		name, value, ok := strings.Cut(part, ":")
+		if ok {
+			metrics[name] = value
+		}
+	}
+
+	av, ok := cvssMetric(metrics, "AV", map[string]float64{"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2})
+	if !ok {
+		return 0, false
+	}
+	ac, ok := cvssMetric(metrics, "AC", map[string]float64{"L": 0.77, "H": 0.44})
+	if !ok {
+		return 0, false
+	}
+	ui, ok := cvssMetric(metrics, "UI", map[string]float64{"N": 0.85, "R": 0.62})
+	if !ok {
+		return 0, false
+	}
+	scope := metrics["S"]
+	pr, ok := cvssPrivilegesRequired(metrics["PR"], scope)
+	if !ok {
+		return 0, false
+	}
+	confidentiality, ok := cvssMetric(metrics, "C", impactValues())
+	if !ok {
+		return 0, false
+	}
+	integrity, ok := cvssMetric(metrics, "I", impactValues())
+	if !ok {
+		return 0, false
+	}
+	availability, ok := cvssMetric(metrics, "A", impactValues())
+	if !ok {
+		return 0, false
+	}
+
+	impactSubScore := 1 - ((1 - confidentiality) * (1 - integrity) * (1 - availability))
+	var impact float64
+	switch scope {
+	case "U":
+		impact = 6.42 * impactSubScore
+	case "C":
+		impact = 7.52*(impactSubScore-0.029) - 3.25*math.Pow(impactSubScore-0.02, 15)
+	default:
+		return 0, false
+	}
+	if impact <= 0 {
+		return 0, true
+	}
+
+	exploitability := 8.22 * av * ac * pr * ui
+	if scope == "C" {
+		return roundUp1Decimal(math.Min(1.08*(impact+exploitability), 10)), true
+	}
+	return roundUp1Decimal(math.Min(impact+exploitability, 10)), true
+}
+
+func cvssMetric(metrics map[string]string, name string, values map[string]float64) (float64, bool) {
+	value, ok := values[metrics[name]]
+	return value, ok
+}
+
+func cvssPrivilegesRequired(value string, scope string) (float64, bool) {
+	if value == "N" {
+		return 0.85, true
+	}
+	if scope == "U" {
+		return cvssMetric(map[string]string{"PR": value}, "PR", map[string]float64{"L": 0.62, "H": 0.27})
+	}
+	if scope == "C" {
+		return cvssMetric(map[string]string{"PR": value}, "PR", map[string]float64{"L": 0.68, "H": 0.5})
+	}
+	return 0, false
+}
+
+func impactValues() map[string]float64 {
+	return map[string]float64{"H": 0.56, "L": 0.22, "N": 0}
+}
+
+func roundUp1Decimal(value float64) float64 {
+	rounded, err := strconv.ParseFloat(fmt.Sprintf("%.1f", math.Ceil(value*10)/10), 64)
+	if err != nil {
+		return value
+	}
+	return rounded
 }
 
 func repoMatches(repo string, upstream Upstream) bool {
