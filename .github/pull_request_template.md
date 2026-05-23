@@ -18,4 +18,5 @@ What changed and why?
 
 ## DCO
 
+- [ ] I have read [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] I certify this contribution under the Developer Certificate of Origin and signed off my commits with `git commit -s`.
