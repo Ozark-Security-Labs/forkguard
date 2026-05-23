@@ -4,7 +4,7 @@ build:
 	go build ./cmd/forkguard
 
 generate:
-	sqlc generate
+	go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 generate
 	./scripts/add-go-license-headers.sh internal/store/gen/*.go
 	gofmt -w internal/store/gen/*.go
 
