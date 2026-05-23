@@ -58,10 +58,7 @@ func Load(cmd *cobra.Command) (*Config, error) {
 	setDefaults(v)
 	bindEnv(v)
 
-	configPath, explicitConfig, err := configPathFromCommand(cmd)
-	if err != nil {
-		return nil, err
-	}
+	configPath, explicitConfig := configPathFromCommand(cmd)
 	if err := readConfigFile(v, configPath, explicitConfig); err != nil {
 		return nil, err
 	}
@@ -77,6 +74,7 @@ func Load(cmd *cobra.Command) (*Config, error) {
 	applyChangedStringFlag(cmd, "log-format", &cfg.LogFormat)
 	applyChangedStringFlag(cmd, "log-level", &cfg.LogLevel)
 
+	var err error
 	cfg.DBPath, err = ExpandPath(cfg.DBPath)
 	if err != nil {
 		return nil, fmt.Errorf("expand db path: %w", err)
@@ -145,17 +143,17 @@ func readConfigFile(v *viper.Viper, path string, explicit bool) error {
 	return nil
 }
 
-func configPathFromCommand(cmd *cobra.Command) (string, bool, error) {
+func configPathFromCommand(cmd *cobra.Command) (string, bool) {
 	flag := findFlag(cmd, "config")
 	if flag == nil {
-		return DefaultConfigPath, false, nil
+		return DefaultConfigPath, false
 	}
 	value := flag.Value.String()
 	if value == "" {
-		return DefaultConfigPath, false, nil
+		return DefaultConfigPath, false
 	}
 
-	return value, flag.Changed, nil
+	return value, flag.Changed
 }
 
 func applyChangedStringFlag(cmd *cobra.Command, name string, target *string) {

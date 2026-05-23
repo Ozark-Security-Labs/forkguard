@@ -66,6 +66,40 @@ func TestQueryByRepo(t *testing.T) {
 	}
 }
 
+func TestQueryByRepoFallsBackToGitPackageQuery(t *testing.T) {
+	fixture := loadFixture(t)
+	var requests int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		if requests == 1 {
+			http.Error(w, "invalid query", http.StatusBadRequest)
+			return
+		}
+		var request gitPackageQueryRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatalf("Decode() error = %v", err)
+		}
+		if request.Package.Ecosystem != "GIT" || request.Package.Name != "https://github.com/openssl/openssl" {
+			t.Fatalf("package query = %+v", request.Package)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"vulns":[` + string(fixture) + `]}`))
+	}))
+	defer server.Close()
+
+	client := New(WithBaseURL(server.URL), WithBackoff(noBackoff))
+	vulns, err := client.QueryByRepo(context.Background(), "https://github.com/openssl/openssl")
+	if err != nil {
+		t.Fatalf("QueryByRepo() error = %v", err)
+	}
+	if requests != 2 {
+		t.Fatalf("requests = %d, want 2", requests)
+	}
+	if len(vulns) != 1 {
+		t.Fatalf("len(vulns) = %d, want 1", len(vulns))
+	}
+}
+
 func TestQueryByRepoRetriesServerErrors(t *testing.T) {
 	fixture := loadFixture(t)
 	var requests int

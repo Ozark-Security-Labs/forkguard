@@ -56,6 +56,8 @@ type FixCommit struct {
 }
 
 // NormalizeOSV converts an OSV vulnerability into ForkGuard advisory records.
+//
+//revive:disable-next-line:exported required by the milestone API contract
 func NormalizeOSV(raw osv.Vulnerability, upstream Upstream) (Advisory, []FixCommit, error) {
 	rawJSON, err := json.Marshal(raw)
 	if err != nil {

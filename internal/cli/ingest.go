@@ -18,16 +18,50 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/Ozark-Security-Labs/forkguard/internal/ingest"
+	"github.com/Ozark-Security-Labs/forkguard/internal/ingest/osv"
+	"github.com/Ozark-Security-Labs/forkguard/internal/store"
 	"github.com/spf13/cobra"
 )
 
 func newIngestCommand() *cobra.Command {
-	return &cobra.Command{
+	var upstream string
+	cmd := &cobra.Command{
 		Use:   "ingest",
 		Short: "Fetch advisories from OSV/GHSA for an upstream",
-		RunE: func(*cobra.Command, []string) error {
-			slog.Info("command not implemented", "command", "ingest")
-			return errors.New("not implemented")
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if upstream == "" {
+				return errors.New("--upstream is required")
+			}
+			cfg, ok := ConfigFromCommand(cmd)
+			if !ok {
+				return errors.New("configuration not loaded")
+			}
+			s, err := store.New(cmd.Context(), cfg.DBPath)
+			if err != nil {
+				return err
+			}
+			defer func() {
+				if err := s.Close(); err != nil {
+					slog.Error("failed to close store", "error", err)
+				}
+			}()
+
+			summary, err := ingest.RunOSV(cmd.Context(), s.DB(), osv.New(), upstream)
+			if err != nil {
+				return err
+			}
+			slog.Info(
+				"ingest complete",
+				"upstream", upstream,
+				"advisories_processed", summary.AdvisoriesProcessed,
+				"new_advisories", summary.NewAdvisories,
+				"fix_commits_processed", summary.FixCommitsProcessed,
+			)
+			return nil
 		},
 	}
+	cmd.Flags().StringVar(&upstream, "upstream", "", "upstream repository name or URL")
+
+	return cmd
 }

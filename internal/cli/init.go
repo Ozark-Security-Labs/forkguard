@@ -16,17 +16,23 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
+	"os"
 
 	"github.com/Ozark-Security-Labs/forkguard/internal/store"
 	"github.com/spf13/cobra"
 )
 
 func newInitCommand() *cobra.Command {
-	return &cobra.Command{
+	var forksPath string
+	cmd := &cobra.Command{
 		Use:   "init",
 		Short: "Initialize ForkGuard state and load forks.yaml",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := validateForksPath(forksPath); err != nil {
+				return err
+			}
 			cfg, ok := ConfigFromCommand(cmd)
 			if !ok {
 				return errors.New("configuration not loaded")
@@ -40,8 +46,26 @@ func newInitCommand() *cobra.Command {
 					slog.Error("failed to close store", "error", err)
 				}
 			}()
-			slog.Info("initialized ForkGuard state", "db_path", cfg.DBPath)
+			slog.Info("initialized ForkGuard state", "db_path", cfg.DBPath, "forks", forksPath)
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&forksPath, "forks", "", "path to forks.yaml (accepted for M2 loading)")
+
+	return cmd
+}
+
+func validateForksPath(path string) error {
+	if path == "" {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("validate forks file: %w", err)
+	}
+	if info.IsDir() {
+		return fmt.Errorf("validate forks file: %s is a directory", path)
+	}
+
+	return nil
 }

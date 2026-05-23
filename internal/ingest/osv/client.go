@@ -20,6 +20,7 @@ import (
 	"context"
 	cryptorand "crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -96,12 +97,27 @@ func WithBackoff(backoff func(int) time.Duration) Option {
 
 // QueryByRepo queries OSV for vulnerabilities associated with a source repo.
 func (c *Client) QueryByRepo(ctx context.Context, repoURL string) ([]Vulnerability, error) {
+	vulns, err := c.queryVulnerabilities(ctx, func(pageToken string) any {
+		return queryRequest{Repo: repoURL, PageToken: pageToken}
+	})
+	if err == nil || !isHTTPStatus(err, http.StatusBadRequest) {
+		return vulns, err
+	}
+
+	return c.queryVulnerabilities(ctx, func(pageToken string) any {
+		return gitPackageQueryRequest{
+			Package:   Package{Ecosystem: "GIT", Name: repoURL},
+			PageToken: pageToken,
+		}
+	})
+}
+
+func (c *Client) queryVulnerabilities(ctx context.Context, payload func(pageToken string) any) ([]Vulnerability, error) {
 	var vulns []Vulnerability
 	pageToken := ""
 	for {
-		payload := queryRequest{Repo: repoURL, PageToken: pageToken}
 		var response queryResponse
-		if err := c.postJSON(ctx, "/v1/query", payload, &response); err != nil {
+		if err := c.postJSON(ctx, "/v1/query", payload(pageToken), &response); err != nil {
 			return nil, err
 		}
 		vulns = append(vulns, response.Vulns...)
@@ -221,7 +237,7 @@ func (c *Client) do(req *http.Request) ([]byte, bool, error) {
 	}
 
 	retry := resp.StatusCode >= 500
-	return nil, retry, fmt.Errorf("OSV request failed with status %d: %s", resp.StatusCode, string(body))
+	return nil, retry, httpError{StatusCode: resp.StatusCode, Body: string(body)}
 }
 
 func readZipVulnerability(file *zip.File) (Vulnerability, error) {
@@ -264,9 +280,28 @@ func retryBackoff(attempt int) time.Duration {
 	return base + time.Duration(jitter.Int64())
 }
 
+type httpError struct {
+	StatusCode int
+	Body       string
+}
+
+func (e httpError) Error() string {
+	return fmt.Sprintf("OSV request failed with status %d: %s", e.StatusCode, e.Body)
+}
+
+func isHTTPStatus(err error, status int) bool {
+	var httpErr httpError
+	return errors.As(err, &httpErr) && httpErr.StatusCode == status
+}
+
 type queryRequest struct {
 	Repo      string `json:"repo"`
 	PageToken string `json:"page_token,omitempty"`
+}
+
+type gitPackageQueryRequest struct {
+	Package   Package `json:"package"`
+	PageToken string  `json:"page_token,omitempty"`
 }
 
 type queryResponse struct {
