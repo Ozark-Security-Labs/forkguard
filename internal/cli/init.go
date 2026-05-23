@@ -18,6 +18,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/Ozark-Security-Labs/forkguard/internal/store"
 	"github.com/spf13/cobra"
 )
 
@@ -25,9 +26,22 @@ func newInitCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "init",
 		Short: "Initialize ForkGuard state and load forks.yaml",
-		RunE: func(*cobra.Command, []string) error {
-			slog.Info("command not implemented", "command", "init")
-			return errors.New("not implemented")
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, ok := ConfigFromCommand(cmd)
+			if !ok {
+				return errors.New("configuration not loaded")
+			}
+			s, err := store.New(cmd.Context(), cfg.DBPath)
+			if err != nil {
+				return err
+			}
+			defer func() {
+				if err := s.Close(); err != nil {
+					slog.Error("failed to close store", "error", err)
+				}
+			}()
+			slog.Info("initialized ForkGuard state", "db_path", cfg.DBPath)
+			return nil
 		},
 	}
 }
