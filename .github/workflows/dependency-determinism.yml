@@ -26,7 +26,7 @@ jobs:
           severity-threshold: low
           sarif: true
           remote-validation: true
-      - uses: github/codeql-action/upload-sarif@68bde559dea0fdcac2102bfdf6230c5f70eb485e
+      - uses: github/codeql-action/upload-sarif@8aad20d150bbac5944a9f9d289da16a4b0d87c1e
         if: always() && steps.deterministic-deps.outputs.sarif-path != ''
         with:
           sarif_file: ${{ steps.deterministic-deps.outputs.sarif-path }}
